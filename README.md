@@ -34,13 +34,13 @@ inventario + hash ─► extracción Docling (OCR condicional) ─► Hierarchic
       │
       ▼
 storage/outputs/chunks.jsonl + units.jsonl (+ inventory, document_results, document_mapping, units_report, run_manifest, extracted_text/)
-      │  scripts/index_vectors.py
-      ▼
-Qdrant: colección istae_chunks_e5_base (E5 768 d, coseno)
-      │  scripts/index_qdrant_bm25.py
-      ▼
-índice de texto nativo de Qdrant sobre payload.text (usado por BM25 en rag-istae-query)
+      ├─ LB-1 ─ scripts/lb1_index_vectors.py ─► colección istae_chunks_e5_base (E5 768 d, coseno)
+      │         scripts/lb1_index_bm25.py    ─► índice de texto nativo sobre payload.text
+      │
+      └─ LB-2 ─ scripts/lb2_build_collection.py ─► colección istae_chunks_e5_v2 (vector e5_ctx, campo text_ctx_fold)
 ```
+
+Las dos líneas base usan los mismos fragmentos y unidades, y sus colecciones conviven en el mismo Qdrant: `rag-istae-query` elige una por consulta.
 
 ### 1. Ingestión documental
 
@@ -103,10 +103,10 @@ python .\scripts\compare_units_with_api.py --config .\config\config.json --api-r
 
 `compare_units_with_api.py` ejecuta el parser de la API sobre su `data/` en un proceso aparte, sin escribir bytecode ni archivos en ese repositorio, y deja el detalle en `units_api_comparison.json`.
 
-### 2. Indexación vectorial
+### 2. LB-1: indexación vectorial
 
 ```powershell
-python .\scripts\index_vectors.py --config .\config\rag_config.json --offline
+python .\scripts\lb1_index_vectors.py --config .\config\rag_config.json --offline
 ```
 
 - Codifica cada chunk como `passage: <texto>` con `intfloat/multilingual-e5-base` (CPU, `max_seq_length` 512, embeddings normalizados).
@@ -115,13 +115,25 @@ python .\scripts\index_vectors.py --config .\config\rag_config.json --offline
 - `--offline` exige que los pesos existan localmente.
 - Si la colección ya existe, el script no la reconstruye. `--recreate` (o `recreate_collection: true`) **borra y recrea** la colección: no lo use sobre la colección validada.
 
-### 3. Índice de texto para BM25
+### 3. LB-1: índice de texto para BM25
 
 ```powershell
-python .\scripts\index_qdrant_bm25.py --config .\config\rag_config.json
+python .\scripts\lb1_index_bm25.py --config .\config\rag_config.json
 ```
 
 Crea sobre la colección existente un índice de payload de texto en `text` (tokenizador `word`, minúsculas, `scoring` habilitado). Este índice es el que usa `models.TextQuery` en `rag-istae-query`. No confundir con BM25 standalone (`rank-bm25`), que ya no forma parte del proyecto.
+
+### 4. LB-2: colección con encabezado de contexto
+
+```powershell
+python .\scripts\lb2_build_collection.py --config .\config\rag_config.json --dry-run   # solo encabezados y manifiesto
+python .\scripts\lb2_build_collection.py --config .\config\rag_config.json
+```
+
+- La especificación es `config/collections/istae_chunks_e5_v2.json`: vector `e5_ctx` (E5 sobre encabezado + fragmento) y campo léxico `text_ctx_fold` (encabezado + fragmento, sin tildes). El campo `text` conserva el fragmento original, que es lo que recibe el LLM.
+- No sobrescribe una colección existente sin `--recreate` y no modifica la de LB-1.
+- `src/ingestion/text_normalization.py` debe normalizar igual que `src/query/text_normalization.py` de `rag-istae-query`.
+- Deja los encabezados y un manifiesto en `outputs/collections/`. `--dry-run` también reescribe ese manifiesto.
 
 No ejecute la indexación mientras `rag-istae-query` tenga abierta la persistencia Qdrant local.
 
@@ -137,14 +149,14 @@ No ejecute la indexación mientras `rag-istae-query` tenga abierta la persistenc
 | Chunks generados | 9.623 |
 | Fallos de procesamiento | 0 |
 
-Colección Qdrant `istae_chunks_e5_base`: 9.623 puntos, 768 dimensiones, distancia coseno, índice de texto sobre `text`.
+Colecciones Qdrant, con 9.623 puntos, 768 dimensiones y distancia coseno cada una: `istae_chunks_e5_base` (LB-1) e `istae_chunks_e5_v2` (LB-2).
 
 ## Pruebas
 
-Los archivos de `tests/` son en su mayoría scripts exploratorios de la etapa de selección del motor de extracción (Docling, Docling híbrido, Unstructured hi-res, Unstructured + LlamaIndex) y requieren el corpus y `config/config.json`. `test_chunk.py` corresponde a una versión anterior del chunker basada en texto y no es compatible con la firma actual de `chunk_document`. La primera suite de regresión es `tests/test_units.py` (unittest, 14 pruebas con fragmentos sintéticos y el pipeline simulado; no requiere corpus ni Docling real):
+Pruebas unitarias con datos sintéticos; no requieren corpus, Docling ni el Qdrant de `storage/`:
 
 ```powershell
-python -m unittest tests.test_units -v
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 ## Decisiones que deben preservarse

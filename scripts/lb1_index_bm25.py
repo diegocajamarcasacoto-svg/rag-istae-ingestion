@@ -22,7 +22,7 @@ def load_config(path: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Prepara el índice textual BM25 de Qdrant."
+        description="LB-1: prepara el índice textual BM25 de Qdrant."
     )
     parser.add_argument(
         "--config",

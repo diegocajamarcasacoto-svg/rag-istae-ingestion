@@ -1,5 +1,7 @@
 {
   "chunks_path": "C:/RAG-ISTAE/storage/outputs/chunks.jsonl",
+  "units_path": "C:/RAG-ISTAE/storage/outputs/units.jsonl",
+  "catalog_path": "C:/RAG-ISTAE/storage/catalog/catalogo_normativo.json",
   "model_name": "intfloat/multilingual-e5-base",
   "model_local_path": "C:/RAG-ISTAE/storage/models/multilingual-e5-base",
   "qdrant_path": "C:/RAG-ISTAE/storage/vector_store/qdrant",
