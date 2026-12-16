@@ -1,0 +1,15 @@
+{
+  "collection_name": "istae_chunks_e5_v2",
+  "description": "Colección de LB-2: los mismos 9.623 fragmentos de LB-1 (sin volver a fragmentar), con vector y campo léxico que incluyen un encabezado de contexto. La colección construida el 2026-11-19 y publicada tiene además campos de prueba que LB-2 no usa (e5, text_fold, text_ctx_stem); su especificación completa está en el manifiesto de outputs/collections.",
+  "vectors": [
+    {"name": "e5_ctx", "source": "header_text"}
+  ],
+  "text_fields": [
+    {"name": "text", "source": "text", "normalization": "none"},
+    {"name": "text_ctx_fold", "source": "header_text", "normalization": "fold"}
+  ],
+  "header": {
+    "include_issuer": true,
+    "include_path": true
+  }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Genera embeddings locales E5 Base e indexa chunks.jsonl en Qdrant local."""
+"""LB-1: genera embeddings locales E5 Base e indexa chunks.jsonl en Qdrant local."""
 from __future__ import annotations
 
 import argparse

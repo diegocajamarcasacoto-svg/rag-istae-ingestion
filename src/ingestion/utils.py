@@ -22,6 +22,13 @@ def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
             handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
 
 
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        raise FileNotFoundError(f"No existe {path}")
+    with path.open("r", encoding="utf-8-sig") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
 def normalize_text(text: str) -> str:
     text = text.replace("\x00", " ")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
